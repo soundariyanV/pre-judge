@@ -47,8 +47,20 @@ Limits:
 
 ## Screenshots
 
-_Screenshot 1: upload form - add image here_
+Pre-Judge reviewing a mock submission ("Sidequest Supper") with five judges at Spicy roast level. A 44-second recording of the full run is in [docs/demo.mp4](docs/demo.mp4).
 
-_Screenshot 2: judge scorecard - add image here_
+Upload form:
 
-_Screenshot 3: prioritized fix list and score change - add image here_
+![Upload form with video, screenshots and write-up loaded](docs/01-upload-form.png)
+
+Verdict, overall score and the fix to do first:
+
+![Verdict headline, overall score, Fix this first card and criterion bars](docs/02-verdict.png)
+
+Judge cards:
+
+![One card per judge with roast, scores, what worked and what to improve](docs/03-judges.png)
+
+Video recap from the analyst:
+
+![Video summary, timeline and video feedback](docs/04-video-recap.png)

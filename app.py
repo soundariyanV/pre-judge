@@ -43,7 +43,8 @@ ROAST_LEVELS = {
 
 ANALYST_PROMPT = (
     "You are the video analyst for a hackathon judging panel. " + HACKATHON + " The judges never see the "
-    "video; they rely entirely on your report. Be factual and specific. Describe what the demo shows, build a "
+    "video; they rely entirely on your report. Be factual and specific. Write a summary of three to five "
+    "sentences in your own words describing what the app is and what the demo shows, build a "
     "detailed timeline with approximate mm:ss timestamps, and note video-specific problems (pacing, dead time, "
     "unclear narration), each with a fix doable in under 10 minutes. "
     "Answer only by calling the submit_video_analysis tool."
@@ -87,12 +88,11 @@ FIX = {
 VIDEO_SCHEMA = {
     "type": "object",
     "properties": {
-        "summary": {"type": "string", "description": "3-5 sentences on what the demo shows."},
         "problem_clear_in_first_15s": {"type": "boolean"},
         "shows_app_working": {"type": "boolean"},
         "timeline": {
             "type": "array",
-            "description": "Detailed timeline of the video; the judges never see it and rely on this.",
+            "description": "Detailed timeline of the video, one entry for every scene or screen change; the judges never see it and rely on this.",
             "items": {
                 "type": "object",
                 "properties": {
@@ -111,8 +111,12 @@ VIDEO_SCHEMA = {
                 "required": ["timestamp", "note"],
             },
         },
+        "summary": {
+            "type": "string",
+            "description": "A paragraph of at least three full sentences, written after the timeline: what the app is, what the viewer sees it do from start to finish, and how the demo ends.",
+        },
     },
-    "required": ["summary", "problem_clear_in_first_15s", "shows_app_working", "timeline", "feedback"],
+    "required": ["timeline", "feedback", "problem_clear_in_first_15s", "shows_app_working", "summary"],
 }
 JUDGE_SCHEMA = {
     "type": "object",
@@ -221,7 +225,11 @@ def analysis_text(analysis):
 
 def judge_one(client, role, cares, roast_level, analysis, shots, writeup, repo_url):
     system_text = (
-        f"{RULES}\n\nYou are the {role}. You care about: {cares}\n\n{ROAST_LEVELS.get(roast_level, '')}\n\n"
+        f"You are the {role} on a hackathon judging panel. You care about: {cares}\n\n"
+        "Judge only through that lens. Other judges cover the other angles, so do not give a generic consensus "
+        "view. Weigh the evidence your role cares about most, score lowest the criterion where the submission "
+        "lets your priorities down, and make your roast and fixes about what bothers you specifically.\n\n"
+        f"{RULES}\n\n{ROAST_LEVELS.get(roast_level, '')}\n\n"
         "Answer only by calling the submit_judgement tool."
     )
     content = [{"image": {"format": fmt, "source": {"bytes": data}}} for fmt, data in shots]
