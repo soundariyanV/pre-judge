@@ -1,3 +1,4 @@
+import html
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -8,7 +9,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 from dotenv import load_dotenv
 
-st.set_page_config(page_title="Pre-Judge", page_icon="⚖️", layout="wide")
+st.set_page_config(page_title="Pre-Judge", layout="wide")
 load_dotenv()
 
 MAX_VIDEO_BYTES = 25 * 1024 * 1024
@@ -294,93 +295,227 @@ def fallback_verdict(judged):
     return {"headline": "", "fix_first": fix_first, "missing_items": missing}
 
 
+CSS = """<style>
+:root {
+  --pj-ink: #1C1917; --pj-muted: #6B645B; --pj-line: #E2DCD2; --pj-card: #FFFFFF;
+  --pj-accent: #C2410C; --pj-accent-soft: #FDF1E7; --pj-track: #EDE8DF;
+  --pj-good: #2F7D4F; --pj-ok: #B7791F; --pj-low: #B42318;
+  --pj-serif: "Source Serif 4", "Source Serif Pro", "Source Serif", Georgia, serif;
+}
+.block-container { max-width: 1180px; padding-top: 2.75rem; padding-bottom: 4rem; }
+.pj-eyebrow, .pj-label {
+  font-size: .7rem; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; color: var(--pj-muted);
+}
+.pj-eyebrow { color: var(--pj-accent); }
+.pj-title {
+  font-family: var(--pj-serif); font-size: 3.5rem; line-height: 1.05; font-weight: 700;
+  letter-spacing: -.02em; margin: .25rem 0 .6rem; color: var(--pj-ink);
+}
+.pj-lede { font-size: 1.08rem; line-height: 1.55; color: var(--pj-muted); max-width: 44rem; margin: 0; }
+.pj-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin: 1.5rem 0 .75rem; }
+.pj-step { border: 1px solid var(--pj-line); border-radius: .8rem; padding: .85rem 1rem; background: var(--pj-card); }
+.pj-step b { display: block; margin-bottom: .2rem; font-size: .7rem; letter-spacing: .13em; text-transform: uppercase; color: var(--pj-accent); }
+.pj-step span { font-size: .93rem; line-height: 1.45; color: var(--pj-ink); }
+.pj-stephead { display: flex; align-items: center; gap: .6rem; font-family: var(--pj-serif); font-size: 1.45rem; font-weight: 700; margin: 1rem 0 .35rem; }
+.pj-stephead span {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.65rem; height: 1.65rem; border-radius: 999px;
+  background: var(--pj-ink); color: #fff; font-family: inherit; font-size: .85rem;
+}
+.pj-card {
+  background: var(--pj-card); border: 1px solid var(--pj-line); border-radius: .9rem; padding: 1.25rem 1.35rem;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, .04);
+}
+.pj-headline {
+  font-family: var(--pj-serif); font-size: 1.85rem; line-height: 1.3; font-style: italic; color: var(--pj-ink);
+  border-left: 4px solid var(--pj-accent); padding: .15rem 0 .15rem 1.15rem; margin: .25rem 0 1.5rem;
+}
+.pj-top { display: grid; grid-template-columns: minmax(230px, 1fr) 2.2fr; gap: 1rem; align-items: stretch; }
+.pj-score-num { font-family: var(--pj-serif); font-size: 4.2rem; font-weight: 700; line-height: 1; margin: .5rem 0 .6rem; }
+.pj-score-num span { font-size: 1.15rem; font-weight: 400; color: var(--pj-muted); margin-left: .35rem; }
+.pj-delta { display: inline-block; font-size: .8rem; font-weight: 600; border-radius: 999px; padding: .15rem .65rem; margin-bottom: .55rem; }
+.pj-delta.up { background: #E7F4EC; color: var(--pj-good); }
+.pj-delta.down { background: #FBEAE8; color: var(--pj-low); }
+.pj-delta.flat { background: var(--pj-track); color: var(--pj-muted); }
+.pj-meta { font-size: .83rem; color: var(--pj-muted); line-height: 1.6; }
+.pj-fix { background: var(--pj-accent-soft); border-color: #F3D3BC; }
+.pj-fix .pj-label { color: var(--pj-accent); }
+.pj-fix-text { font-size: 1.18rem; line-height: 1.5; margin: .5rem 0 .9rem; color: var(--pj-ink); }
+.pj-chip {
+  display: inline-block; font-size: .74rem; line-height: 1.5; border: 1px solid var(--pj-line); border-radius: 999px;
+  padding: .05rem .55rem; color: var(--pj-muted); background: #fff; margin-right: .35rem; white-space: nowrap;
+}
+.pj-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: 1rem 0 1.25rem; }
+.pj-crit { padding: .9rem 1.1rem; }
+.pj-crit-top { display: flex; justify-content: space-between; align-items: baseline; }
+.pj-crit-top b { font-family: var(--pj-serif); font-size: 1.55rem; }
+.pj-bar { height: 6px; border-radius: 999px; background: var(--pj-track); overflow: hidden; margin-top: .55rem; }
+.pj-bar i { display: block; height: 100%; border-radius: 999px; }
+.pj-bar i.good, .pj-badge.good { background: var(--pj-good); }
+.pj-bar i.ok, .pj-badge.ok { background: var(--pj-ok); }
+.pj-bar i.low, .pj-badge.low { background: var(--pj-low); }
+.pj-judges { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.pj-judge-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.pj-judge-name { font-family: var(--pj-serif); font-size: 1.28rem; font-weight: 700; line-height: 1.2; }
+.pj-badge { color: #fff; font-weight: 700; font-size: .95rem; border-radius: .55rem; padding: .15rem .55rem; white-space: nowrap; }
+.pj-roast { font-style: italic; line-height: 1.55; color: #3F3A33; border-left: 3px solid var(--pj-line); padding-left: .85rem; margin: .95rem 0; }
+.pj-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin: 0 0 1.05rem; }
+.pj-mini div { background: #F7F4EE; border-radius: .55rem; padding: .45rem .3rem; text-align: center; }
+.pj-mini b { display: block; font-family: var(--pj-serif); font-size: 1.2rem; line-height: 1.1; }
+.pj-mini span { font-size: .66rem; letter-spacing: .04em; color: var(--pj-muted); }
+.pj-list { margin: .35rem 0 1rem; padding-left: 1.1rem; }
+.pj-list li { font-size: .93rem; line-height: 1.5; margin-bottom: .4rem; color: var(--pj-ink); }
+.pj-list:last-child { margin-bottom: 0; }
+.pj-summary { font-size: 1.02rem; line-height: 1.6; max-width: 52rem; margin: 0 0 .8rem; }
+.pj-pill { display: inline-block; border-radius: 999px; padding: .2rem .75rem; font-size: .82rem; font-weight: 600; margin: 0 .4rem .9rem 0; }
+.pj-pill.yes { background: #E7F4EC; color: var(--pj-good); }
+.pj-pill.no { background: #FBEAE8; color: var(--pj-low); }
+.pj-pill.unknown { background: var(--pj-track); color: var(--pj-muted); }
+.pj-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+.pj-row { display: grid; grid-template-columns: 3.4rem 1fr; gap: .8rem; padding: .55rem 0; border-top: 1px solid var(--pj-line); font-size: .93rem; line-height: 1.5; }
+.pj-row:first-of-type { border-top: 0; margin-top: .35rem; }
+.pj-time { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .8rem; font-weight: 600; color: var(--pj-accent); padding-top: .12rem; }
+.pj-empty { font-size: .9rem; color: var(--pj-muted); margin-top: .5rem; }
+.stButton button[kind="primary"] { padding: .7rem 1rem; font-size: 1rem; font-weight: 600; }
+@media (max-width: 900px) {
+  .pj-steps, .pj-top, .pj-grid2 { grid-template-columns: 1fr; }
+  .pj-grid4 { grid-template-columns: 1fr 1fr; }
+}
+</style>"""
+
+
+def esc(value):
+    return html.escape(" ".join(str("" if value is None else value).replace("*", "").split()))
+
+
+def tone(score):
+    return "good" if score >= 7 else "ok" if score >= 4 else "low"
+
+
+def show(markup):
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def judge_card(j):
+    r = j["result"]
+    avg = judge_avg(r)
+    parts = ['<div class="pj-card">', '<div class="pj-judge-head">',
+             f'<div class="pj-judge-name">{esc(j.get("persona", "Judge"))}</div>']
+    if avg is not None:
+        parts.append(f'<div class="pj-badge {tone(avg)}">{avg:.1f}</div>')
+    parts.append("</div>")
+    if r.get("roast"):
+        parts.append(f'<div class="pj-roast">{esc(r["roast"])}</div>')
+    parts.append('<div class="pj-mini">')
+    for c in CRITERIA:
+        s = to_score(r.get(c))
+        parts.append(f'<div><b>{int(round(s)) if s is not None else "-"}</b><span>{c.capitalize()}</span></div>')
+    parts.append("</div>")
+    worked = (r.get("worked") or [])[:2]
+    if worked:
+        parts.append('<div class="pj-label">What worked</div><ul class="pj-list">')
+        parts += [f"<li>{esc(w)}</li>" for w in worked]
+        parts.append("</ul>")
+    fixes = [f for f in (r.get("improvements") or []) if isinstance(f, dict)][:2]
+    if fixes:
+        parts.append('<div class="pj-label">To improve</div><ul class="pj-list">')
+        parts += [
+            f'<li>{esc(f.get("fix", ""))} <span class="pj-chip">{esc(f.get("criterion", "-"))} · '
+            f'{esc(f.get("minutes", "?"))} min</span></li>'
+            for f in fixes
+        ]
+        parts.append("</ul>")
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def rows_card(label, rows, text_key, empty):
+    parts = [f'<div class="pj-card"><div class="pj-label">{label}</div>']
+    parts += [
+        f'<div class="pj-row"><span class="pj-time">{esc(r.get("timestamp", "?"))}</span>'
+        f'<span>{esc(r.get(text_key, ""))}</span></div>'
+        for r in rows
+    ]
+    if not rows:
+        parts.append(f'<div class="pj-empty">{empty}</div>')
+    parts.append("</div>")
+    return "".join(parts)
+
+
 def render(runs):
     run = runs[-1]
     verdict = run.get("verdict") if isinstance(run.get("verdict"), dict) else {}
     analysis = run.get("analysis") if isinstance(run.get("analysis"), dict) else {}
     judged = [j for j in (run.get("judged") or []) if isinstance(j, dict) and isinstance(j.get("result"), dict)]
 
-    def tone(score):
-        return "green" if score >= 7 else "orange" if score >= 4 else "red"
-
     st.divider()
     st.header("The verdict")
-    if verdict.get("headline"):
-        st.markdown(f"### 🎤 {verdict['headline']}")
+    headline = str(verdict.get("headline") or "").strip().strip('"“”').strip()
+    if headline:
+        show(f'<div class="pj-headline">&ldquo;{esc(headline)}&rdquo;</div>')
 
     overall = run.get("overall", 0.0)
-    delta = round(overall - runs[-2].get("overall", 0.0), 1) if len(runs) > 1 else None
-    score_col, fix_col = st.columns([1, 2], gap="large")
-    with score_col, st.container(border=True):
-        st.metric("Overall score", f"{overall:.1f} / 10", delta=delta)
-        st.caption(f"{len(judged)} judges · {run.get('roast_level', '')} roast")
-        if len(runs) > 1:
-            st.caption("Run history: " + " → ".join(f"{r.get('overall', 0.0):.1f}" for r in runs))
-    with fix_col:
-        first = verdict.get("fix_first")
-        if isinstance(first, dict) and first.get("fix"):
-            st.error(
-                f"**Fix this first**\n\n{first.get('fix', '')}\n\n"
-                f"Criterion: {first.get('criterion', '-')} · About {first.get('minutes', '?')} min",
-                icon="🔧",
-            )
+    top = ['<div class="pj-top"><div class="pj-card"><div class="pj-label">Overall score</div>',
+           f'<div class="pj-score-num">{overall:.1f}<span>/ 10</span></div>']
+    if len(runs) > 1:
+        delta = round(overall - runs[-2].get("overall", 0.0), 1)
+        kind = "up" if delta > 0 else "down" if delta < 0 else "flat"
+        top.append(f'<div class="pj-delta {kind}">{delta:+.1f} since last run</div>')
+    top.append(f'<div class="pj-meta">{len(judged)} judge{"s" if len(judged) != 1 else ""} · '
+               f'{esc(run.get("roast_level", ""))} roast</div>')
+    if len(runs) > 1:
+        history = " &rarr; ".join(f"{r.get('overall', 0.0):.1f}" for r in runs)
+        top.append(f'<div class="pj-meta">Run history: {history}</div>')
+    top.append("</div>")
+    first = verdict.get("fix_first")
+    if isinstance(first, dict) and first.get("fix"):
+        top.append(
+            '<div class="pj-card pj-fix"><div class="pj-label">Fix this first</div>'
+            f'<div class="pj-fix-text">{esc(first.get("fix"))}</div>'
+            f'<span class="pj-chip">{esc(first.get("criterion", "-"))}</span>'
+            f'<span class="pj-chip">about {esc(first.get("minutes", "?"))} min</span></div>'
+        )
+    top.append("</div>")
+    show("".join(top))
 
-    for col, c in zip(st.columns(len(CRITERIA)), CRITERIA):
+    tiles = ['<div class="pj-grid4">']
+    for c in CRITERIA:
         vals = [s for s in (to_score(j["result"].get(c)) for j in judged) if s is not None]
         avg = sum(vals) / len(vals) if vals else 0.0
-        col.progress(min(1.0, max(0.0, avg / 10)), text=f"**{c.capitalize()}** :{tone(avg)}[{avg:.1f} / 10]")
+        tiles.append(
+            f'<div class="pj-card pj-crit"><div class="pj-crit-top"><span class="pj-label">{c.capitalize()}</span>'
+            f'<b>{avg:.1f}</b></div><div class="pj-bar"><i class="{tone(avg)}" '
+            f'style="width:{min(100, max(0, avg * 10)):.0f}%"></i></div></div>'
+        )
+    tiles.append("</div>")
+    show("".join(tiles))
 
     if judged:
         st.subheader("The judges")
-        for start in range(0, len(judged), 3):
-            row = judged[start:start + 3]
-            for col, j in zip(st.columns(3), row):
-                r = j["result"]
-                with col, st.container(border=True):
-                    avg = judge_avg(r)
-                    st.markdown(f"#### {j.get('persona', 'Judge')}")
-                    if avg is not None:
-                        st.markdown(f":{tone(avg)}[**{avg:.1f} / 10**]")
-                    if r.get("roast"):
-                        st.markdown("> *" + str(r["roast"]).strip().replace("\n", " ") + "*")
-                    st.caption(" · ".join(
-                        f"{c.capitalize()} {int(round(s)) if s is not None else '-'}"
-                        for c, s in ((c, to_score(r.get(c))) for c in CRITERIA)
-                    ))
-                    worked = (r.get("worked") or [])[:2]
-                    if worked:
-                        st.markdown("**✅ Worked**\n" + "\n".join(f"- {w}" for w in worked))
-                    fixes = [f for f in (r.get("improvements") or []) if isinstance(f, dict)][:2]
-                    if fixes:
-                        st.markdown("**🔧 Improve**\n" + "\n".join(
-                            f"- {f.get('fix', '')} *({f.get('criterion', '-')}, {f.get('minutes', '?')} min)*"
-                            for f in fixes
-                        ))
+        show('<div class="pj-judges">' + "".join(judge_card(j) for j in judged) + "</div>")
 
     st.subheader("Video recap")
-    st.write(analysis.get("summary", ""))
-    icon = lambda v: "✅" if v is True else "❌" if v is False else "❔"
-    check_a, check_b = st.columns(2)
-    check_a.markdown(f"{icon(analysis.get('problem_clear_in_first_15s'))} Problem clear in the first 15 seconds")
-    check_b.markdown(f"{icon(analysis.get('shows_app_working'))} Shows the app working")
-    timeline_col, notes_col = st.columns(2, gap="large")
+    if analysis.get("summary"):
+        show(f'<p class="pj-summary">{esc(analysis["summary"])}</p>')
+    pills = []
+    for key, label in (("problem_clear_in_first_15s", "Problem clear in the first 15 seconds"),
+                       ("shows_app_working", "Shows the app working")):
+        value = analysis.get(key)
+        kind, word = ("yes", "yes") if value is True else ("no", "no") if value is False else ("unknown", "unclear")
+        pills.append(f'<span class="pj-pill {kind}">{label}: {word}</span>')
+    show("<div>" + "".join(pills) + "</div>")
     timeline = [t for t in (analysis.get("timeline") or []) if isinstance(t, dict)]
-    if timeline:
-        timeline_col.markdown("**Timeline**\n" + "\n".join(
-            f"- **{t.get('timestamp', '?')}** {t.get('what_happens', '')}" for t in timeline
-        ))
     notes = [n for n in (analysis.get("feedback") or []) if isinstance(n, dict)]
-    if notes:
-        notes_col.markdown("**Video feedback**\n" + "\n".join(
-            f"- **{n.get('timestamp', '?')}** {n.get('note', '')}" for n in notes
-        ))
+    show('<div class="pj-grid2">'
+         + rows_card("Timeline", timeline, "what_happens", "No timeline was returned.")
+         + rows_card("Video feedback", notes, "note", "No video problems flagged.")
+         + "</div>")
 
     st.subheader("Missing from the write-up")
-    missing = verdict.get("missing_items") or []
+    missing = [m for m in (verdict.get("missing_items") or []) if str(m).strip()]
     if missing:
-        st.warning("\n".join(f"- {n}" for n in missing))
+        show('<div class="pj-card"><ul class="pj-list">' + "".join(f"<li>{esc(m)}</li>" for m in missing) + "</ul></div>")
     else:
-        st.success("Nothing missing.")
+        show('<span class="pj-pill yes">Nothing missing</span>')
 
 
 # ---- Sidebar: roast level and judges ----
@@ -390,6 +525,8 @@ if "judges" not in st.session_state:
 if "runs" not in st.session_state:
     st.session_state.runs = []
 
+st.html(CSS)
+st.sidebar.markdown('<div class="pj-eyebrow">Panel settings</div>', unsafe_allow_html=True)
 roast_level = st.sidebar.select_slider("Roast level", options=list(ROAST_LEVELS), value="Spicy")
 
 st.session_state.setdefault("rules_text", RULES)
@@ -413,7 +550,7 @@ for n, j in enumerate(list(st.session_state.judges), start=1):
     with st.sidebar.container(border=True):
         j["role"] = st.text_input(f"Judge {n} role", key=f"role_{j['id']}")
         j["cares"] = st.text_area(f"Judge {n}: what they care about", key=f"cares_{j['id']}")
-        if st.button("Remove", key=f"remove_{j['id']}", disabled=len(st.session_state.judges) <= 1):
+        if st.button("Remove", key=f"remove_{j['id']}", type="tertiary", disabled=len(st.session_state.judges) <= 1):
             st.session_state.judges = [x for x in st.session_state.judges if x["id"] != j["id"]]
             st.rerun()
 
@@ -427,10 +564,16 @@ if st.sidebar.button("Add judge", disabled=len(st.session_state.judges) >= MAX_J
     st.rerun()
 
 # ---- Main: inputs ----
-st.title("⚖️ Pre-Judge")
-st.caption(
-    "A practice round with AI judges before you submit to the real ones. One model watches your demo, "
-    "each judge scores it from their own point of view, and a host picks the fix to do first."
+show(
+    '<div class="pj-eyebrow">Practice round · Built on Amazon Bedrock</div>'
+    '<div class="pj-title">Pre-Judge</div>'
+    '<p class="pj-lede">Face an AI judging panel before your hackathon submission reaches the real one. '
+    'Get scores, a roast, and fixes you can make in under ten minutes.</p>'
+    '<div class="pj-steps">'
+    '<div class="pj-step"><b>1 · Analyst</b><span>One model watches your demo video and writes a timestamped report.</span></div>'
+    '<div class="pj-step"><b>2 · Judges</b><span>Each judge scores your submission from their own point of view.</span></div>'
+    '<div class="pj-step"><b>3 · Host</b><span>A host reads the panel and picks the one fix to do first.</span></div>'
+    '</div>'
 )
 
 if not os.environ.get("AWS_BEARER_TOKEN_BEDROCK", "").strip():
@@ -438,13 +581,13 @@ if not os.environ.get("AWS_BEARER_TOKEN_BEDROCK", "").strip():
 
 demo_col, writeup_col = st.columns(2, gap="large")
 with demo_col:
-    st.subheader("1. Your demo")
+    show('<div class="pj-stephead"><span>1</span>Your demo</div>')
     video = st.file_uploader("Demo video (required, max 25 MB)", type=["mp4", "mov", "webm", "mkv"])
     shots = st.file_uploader(
         "Screenshots (required, 2-3)", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True
     )
 with writeup_col:
-    st.subheader("2. Your write-up")
+    show('<div class="pj-stephead"><span>2</span>Your write-up</div>')
     writeup = st.text_area(
         "Write-up (required)",
         height=260,

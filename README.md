@@ -47,7 +47,7 @@ Limits:
 
 ## Screenshots
 
-Pre-Judge reviewing a mock submission ("Sidequest Supper") with five judges at Spicy roast level. A 44-second recording of the full run is in [docs/demo.mp4](docs/demo.mp4).
+Pre-Judge reviewing a mock submission ("Sidequest Supper") with five judges at Spicy roast level. A 54-second recording of the full run is in [docs/demo.mp4](docs/demo.mp4).
 
 Upload form:
 

@@ -25,7 +25,7 @@ Everything runs on **Amazon Bedrock** through the **Converse API** (boto3 `bedro
 
 Design choices that made it reliable:
 
-- **The video is sent once.** Judges work from the analyst's report, so a five-judge run on a 60-second video is seven Bedrock calls and finished in about 20 seconds in my tests.
+- **The video is sent once.** Judges work from the analyst's report, so a five-judge run on a 60-second video is seven Bedrock calls and finished in 20 to 30 seconds in my tests.
 - **Structured output through tool use.** Every call is forced to answer through a tool with a JSON schema, so the app gets typed data and never parses prose.
 - **The score is computed in code**, as the average of every judge's four scores, not by a model.
 - **Failures degrade, not crash.** If one judge fails the others still report, and if the host fails the app falls back to the lowest-scoring judge's top fix.
@@ -46,4 +46,4 @@ The screenshots show Pre-Judge reviewing a mock submission, "Sidequest Supper", 
 2. `docs/02-verdict.png`: the verdict, with the host's headline, overall score, "Fix this first" and a bar per criterion.
 3. `docs/03-judges.png`: the judge cards, each with a roast, scores, what worked and what to improve.
 
-Optional demo video: `docs/demo.mp4` (44 seconds, a full run from upload to results).
+Optional demo video: `docs/demo.mp4` (54 seconds, a full run from upload to results).

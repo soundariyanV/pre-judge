@@ -1,5 +1,19 @@
 [theme]
-primaryColor = "#FF9900"
+base = "light"
+primaryColor = "#C2410C"
+backgroundColor = "#FAF8F4"
+secondaryBackgroundColor = "#F1EDE6"
+textColor = "#1C1917"
+borderColor = "#E2DCD2"
+headingFont = "serif"
+baseRadius = "0.6rem"
+
+[theme.sidebar]
+backgroundColor = "#F3EFE8"
+secondaryBackgroundColor = "#FFFFFF"
+
+[client]
+toolbarMode = "minimal"
 
 [server]
 maxUploadSize = 25
