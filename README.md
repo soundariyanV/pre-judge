@@ -7,7 +7,7 @@ A practice round before your hackathon submission goes to the real judges.
 Pre-Judge is a Streamlit app. You upload your hackathon demo video, 2-3 screenshots and your write-up. A panel of AI judges scores the project against the hackathon rubric and tells you what to fix. Every fix takes under 10 minutes.
 
 - Judges: the sidebar starts with Cloud Architect, Product Manager and Developer Advocate. You can edit or remove them, or add more (up to 5) from presets (Security Reviewer, First-time User, Skeptical CTO) or write your own, for example the real judges' roles.
-- Rubric: innovation, craft, usefulness, storytelling. Each is scored 1-10.
+- Rubric: innovation, craft, usefulness, storytelling. Each is scored 1-10. The judging rules sent to every judge and the host are editable in the sidebar, so you can paste in another event's criteria; the four score names stay fixed.
 - Roast level: Gentle, Spicy or Savage. It changes the tone of the feedback, not the scores. Jokes point at a real problem in the project, never the builder, and every problem comes with a fix.
 - Output: a headline verdict and the one fix to do first, a video timeline, and from each judge four scores, a short roast, what worked, its top two fixes and anything missing from the write-up.
 

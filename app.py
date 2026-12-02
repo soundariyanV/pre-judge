@@ -223,13 +223,13 @@ def analysis_text(analysis):
     return "\n".join(lines)
 
 
-def judge_one(client, role, cares, roast_level, analysis, shots, writeup, repo_url):
+def judge_one(client, role, cares, roast_level, analysis, shots, writeup, repo_url, rules=RULES):
     system_text = (
         f"You are the {role} on a hackathon judging panel. You care about: {cares}\n\n"
         "Judge only through that lens. Other judges cover the other angles, so do not give a generic consensus "
         "view. Weigh the evidence your role cares about most, score lowest the criterion where the submission "
         "lets your priorities down, and make your roast and fixes about what bothers you specifically.\n\n"
-        f"{RULES}\n\n{ROAST_LEVELS.get(roast_level, '')}\n\n"
+        f"{rules}\n\n{ROAST_LEVELS.get(roast_level, '')}\n\n"
         "Answer only by calling the submit_judgement tool."
     )
     content = [{"image": {"format": fmt, "source": {"bytes": data}}} for fmt, data in shots]
@@ -245,9 +245,9 @@ def judge_one(client, role, cares, roast_level, analysis, shots, writeup, repo_u
                      "Submit this judge's scores, roast and fixes.", JUDGE_SCHEMA, 2000)
 
 
-def host_verdict(client, roast_level, analysis, judged):
+def host_verdict(client, roast_level, analysis, judged, rules=RULES):
     system_text = (
-        f"{RULES}\n\nYou are the host of the judging panel. Read every judge's verdict and the video analyst's "
+        f"{rules}\n\nYou are the host of the judging panel. Read every judge's verdict and the video analyst's "
         f"feedback, then deliver the panel's final verdict.\n\n{ROAST_LEVELS.get(roast_level, '')}\n\n"
         "Answer only by calling the submit_verdict tool."
     )
@@ -392,6 +392,15 @@ if "runs" not in st.session_state:
 
 roast_level = st.sidebar.select_slider("Roast level", options=list(ROAST_LEVELS), value="Spicy")
 
+st.session_state.setdefault("rules_text", RULES)
+with st.sidebar.expander("Judging rules"):
+    rules_text = st.text_area("Sent to every judge and the host", key="rules_text", height=320)
+    st.button("Reset to default", key="reset_rules", on_click=lambda: st.session_state.update(rules_text=RULES))
+    st.caption(
+        "The four score names (innovation, craft, usefulness, storytelling) are fixed. "
+        "Edit what they mean and how to score them."
+    )
+
 st.sidebar.header("Judges")
 if st.sidebar.button("Use the real panel's roles", help="Replace the judges with five personas built from the roles on this hackathon's judging panel."):
     start_id = st.session_state.next_judge_id
@@ -457,6 +466,8 @@ if st.button(button_label, type="primary", width="stretch"):
         problems.append(f"Upload 2 or 3 screenshots (you uploaded {len(shots or [])}).")
     if not writeup.strip():
         problems.append("Paste your write-up.")
+    if not rules_text.strip():
+        problems.append("The judging rules are empty. Write some, or reset them to the default.")
     for n, j in enumerate(judges, start=1):
         if not j["role"].strip() or not j["cares"].strip():
             problems.append(f"Judge {n} needs a role and what they care about.")
@@ -480,7 +491,8 @@ if st.button(button_label, type="primary", width="stretch"):
             with ThreadPoolExecutor(max_workers=len(judges)) as pool:
                 futures = [
                     (j["role"].strip(), pool.submit(judge_one, client, j["role"].strip(), j["cares"].strip(),
-                                                    roast_level, analysis, shot_data, writeup, repo_url))
+                                                    roast_level, analysis, shot_data, writeup, repo_url,
+                                                    rules_text.strip()))
                     for j in judges
                 ]
                 for role, fut in futures:
@@ -494,7 +506,7 @@ if st.button(button_label, type="primary", width="stretch"):
 
             status.update(label="Host is writing the verdict...")
             try:
-                verdict = host_verdict(client, roast_level, analysis, judged)
+                verdict = host_verdict(client, roast_level, analysis, judged, rules_text.strip())
             except Exception as e:
                 st.warning(f"Host verdict failed ({describe_error(e)}); showing a summary built from the judges.")
                 verdict = fallback_verdict(judged)
