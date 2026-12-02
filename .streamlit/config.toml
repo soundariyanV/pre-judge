@@ -1,0 +1,5 @@
+[theme]
+primaryColor = "#FF9900"
+
+[server]
+maxUploadSize = 25
